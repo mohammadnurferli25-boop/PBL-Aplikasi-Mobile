@@ -175,7 +175,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
     try {
       final request = http.MultipartRequest(
         'POST',
-        Uri.parse('http://192.168.1.50:8000/api/laporan'),
+        Uri.parse('http://172.20.10.3:8000/api/laporan'),
       );
 
       request.headers['Accept'] = 'application/json';

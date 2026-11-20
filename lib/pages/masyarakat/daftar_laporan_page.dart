@@ -16,7 +16,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
   bool isLoading = true;
   String? errorMessage;
 
-  final String apiUrl = 'http://192.168.1.50:8000/api/laporan';
+  final String apiUrl = 'http://172.20.10.3:8000/api/laporan';
 
   @override
   void initState() {
@@ -72,7 +72,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
       return path;
     }
 
-    return 'http://192.168.1.50:8000/storage/$path';
+    return 'http://172.20.10.3:8000/storage/$path';
   }
 
   @override
@@ -251,3 +251,4 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
     );
   }
 }
+
