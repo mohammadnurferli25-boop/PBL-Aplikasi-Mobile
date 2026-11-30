@@ -13,6 +13,7 @@ class Laporan extends Model
         'latitude',
         'longitude',
         'tingkat_genangan',
+        'ketinggian_genangan',
         'deskripsi',
         'foto',
         'status',
@@ -21,6 +22,7 @@ class Laporan extends Model
     protected $casts = [
         'latitude' => 'decimal:7',
         'longitude' => 'decimal:7',
+        'ketinggian_genangan' => 'integer',
     ];
 
     public function user(): BelongsTo

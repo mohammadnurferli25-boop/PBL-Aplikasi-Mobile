@@ -15,6 +15,8 @@ class ProfilPage extends StatefulWidget {
 class _ProfilPageState extends State<ProfilPage> {
   final _formKey = GlobalKey<FormState>();
 
+  final AuthService authService = AuthService();
+
   late TextEditingController namaController;
   late TextEditingController emailController;
 
@@ -23,6 +25,8 @@ class _ProfilPageState extends State<ProfilPage> {
   final konfirmasiPasswordController = TextEditingController();
 
   bool isEditing = false;
+  bool isSaving = false;
+
   bool tampilPasswordLama = false;
   bool tampilPasswordBaru = false;
   bool tampilKonfirmasiPassword = false;
@@ -36,7 +40,8 @@ class _ProfilPageState extends State<ProfilPage> {
 
     emailAwal = emailPenggunaAktif ?? widget.email;
 
-    namaAwal = akunNama[emailAwal] ?? emailAwal.split('@').first;
+    namaAwal =
+        namaPenggunaAktif ?? akunNama[emailAwal] ?? emailAwal.split('@').first;
 
     namaController = TextEditingController(text: namaAwal);
     emailController = TextEditingController(text: emailAwal);
@@ -110,6 +115,8 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> simpanPerubahan() async {
+    if (isSaving) return;
+
     if (!_formKey.currentState!.validate()) return;
 
     final namaBaru = namaController.text.trim();
@@ -118,17 +125,6 @@ class _ProfilPageState extends State<ProfilPage> {
     final passwordLama = passwordLamaController.text;
     final passwordBaru = passwordBaruController.text;
     final konfirmasiPassword = konfirmasiPasswordController.text;
-
-    // Periksa apakah email digunakan akun lain.
-    if (emailBaru != emailAwal && akunUsers.containsKey(emailBaru)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email sudah digunakan akun lain.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
 
     // Password baru bersifat opsional.
     final inginGantiPassword =
@@ -143,16 +139,6 @@ class _ProfilPageState extends State<ProfilPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Lengkapi semua kolom password.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return;
-      }
-
-      if (akunUsers[emailAwal] != passwordLama) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password lama tidak sesuai.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -212,50 +198,105 @@ class _ProfilPageState extends State<ProfilPage> {
 
     if (simpan != true || !mounted) return;
 
-    // Simpan perubahan nama.
-    akunNama[emailBaru] = namaBaru;
-
-    // Pindahkan data akun jika email berubah.
-    if (emailBaru != emailAwal) {
-      final passwordSaatIni = akunUsers.remove(emailAwal);
-      final roleSaatIni = roleUsers.remove(emailAwal);
-
-      if (passwordSaatIni != null) {
-        akunUsers[emailBaru] = passwordSaatIni;
-      }
-
-      if (roleSaatIni != null) {
-        roleUsers[emailBaru] = roleSaatIni;
-      }
-
-      akunNama.remove(emailAwal);
-
-      if (emailPenggunaAktif == emailAwal) {
-        emailPenggunaAktif = emailBaru;
-      }
-    }
-
-    // Simpan password baru jika diminta.
-    if (inginGantiPassword) {
-      akunUsers[emailBaru] = passwordBaru;
-    }
-
     setState(() {
-      emailAwal = emailBaru;
-      namaAwal = namaBaru;
-
-      emailPenggunaAktif = emailBaru;
-
-      resetForm();
-      isEditing = false;
+      isSaving = true;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profil berhasil diperbarui!'),
-        backgroundColor: Colors.green,
+    try {
+      // Kirim perubahan profil ke Laravel.
+      await authService.updateProfile(
+        name: namaBaru,
+        email: emailBaru,
+        currentPassword: inginGantiPassword ? passwordLama : null,
+        newPassword: inginGantiPassword ? passwordBaru : null,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        emailAwal = emailBaru;
+        namaAwal = namaBaru;
+
+        namaPenggunaAktif = namaBaru;
+        emailPenggunaAktif = emailBaru;
+        akunNama[emailBaru] = namaBaru;
+
+        resetForm();
+        isEditing = false;
+        isSaving = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profil berhasil diperbarui!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isSaving = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> logout() async {
+    final bool? keluar = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Apakah kamu yakin ingin keluar '
+          'dari GenangLapor?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
+            child: const Text('Keluar'),
+          ),
+        ],
       ),
     );
+
+    if (keluar != true || !mounted) return;
+
+    try {
+      // Logout melalui Laravel Sanctum.
+      await authService.logout();
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const WelcomePage()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal keluar: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   Widget inputField({
@@ -301,7 +342,6 @@ class _ProfilPageState extends State<ProfilPage> {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -465,9 +505,18 @@ class _ProfilPageState extends State<ProfilPage> {
                 SizedBox(
                   height: 50,
                   child: ElevatedButton.icon(
-                    onPressed: simpanPerubahan,
-                    icon: const Icon(Icons.save),
-                    label: const Text('Simpan Perubahan'),
+                    onPressed: isSaving ? null : simpanPerubahan,
+                    icon: isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.save),
+                    label: Text(isSaving ? 'Menyimpan...' : 'Simpan Perubahan'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
                       foregroundColor: Colors.white,
@@ -483,7 +532,7 @@ class _ProfilPageState extends State<ProfilPage> {
                 SizedBox(
                   height: 50,
                   child: OutlinedButton.icon(
-                    onPressed: batalEdit,
+                    onPressed: isSaving ? null : batalEdit,
                     icon: const Icon(Icons.close),
                     label: const Text('Batalkan Perubahan'),
                     style: OutlinedButton.styleFrom(
@@ -502,47 +551,7 @@ class _ProfilPageState extends State<ProfilPage> {
               SizedBox(
                 height: 50,
                 child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final bool? keluar = await showDialog<bool>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        title: const Text('Keluar dari akun?'),
-                        content: const Text(
-                          'Apakah kamu yakin ingin keluar '
-                          'dari GenangLapor?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(dialogContext, false);
-                            },
-                            child: const Text('Batal'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              Navigator.pop(dialogContext, true);
-                            },
-                            child: const Text('Keluar'),
-                          ),
-                        ],
-                      ),
-                    );
-
-                    if (!mounted) return;
-
-                    if (keluar == true) {
-                      emailPenggunaAktif = null;
-                      rolePenggunaAktif = null;
-
-                      Navigator.pushAndRemoveUntil(
-                        this.context,
-                        MaterialPageRoute(
-                          builder: (context) => const WelcomePage(),
-                        ),
-                        (route) => false,
-                      );
-                    }
-                  },
+                  onPressed: logout,
                   icon: const Icon(Icons.logout, color: Colors.red),
                   label: const Text(
                     'Keluar dari Akun',

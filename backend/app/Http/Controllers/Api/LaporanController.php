@@ -8,6 +8,18 @@ use Illuminate\Http\Request;
 
 class LaporanController extends Controller
 {
+    // Menentukan kategori berdasarkan ketinggian genangan
+    private function tentukanKategori(int $ketinggian): string
+    {
+        if ($ketinggian <= 30) {
+            return 'Rendah';
+        } elseif ($ketinggian <= 60) {
+            return 'Sedang';
+        }
+
+        return 'Tinggi';
+    }
+
     // Menampilkan laporan sesuai role pengguna
     public function index(Request $request)
     {
@@ -35,10 +47,15 @@ class LaporanController extends Controller
             'lokasi' => 'required|string|max:255',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'tingkat_genangan' => 'required|in:Rendah,Sedang,Tinggi',
+            'ketinggian_genangan' => 'required|integer|min:0',
             'deskripsi' => 'nullable|string|max:2000',
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
+
+        // Menentukan kategori secara otomatis
+        $validated['tingkat_genangan'] = $this->tentukanKategori(
+            $validated['ketinggian_genangan']
+        );
 
         if ($request->hasFile('foto')) {
             $validated['foto'] = $request->file('foto')
@@ -87,11 +104,18 @@ class LaporanController extends Controller
             'lokasi' => 'sometimes|required|string|max:255',
             'latitude' => 'sometimes|required|numeric|between:-90,90',
             'longitude' => 'sometimes|required|numeric|between:-180,180',
-            'tingkat_genangan' => 'sometimes|required|in:Rendah,Sedang,Tinggi',
+            'ketinggian_genangan' => 'sometimes|required|integer|min:0',
             'deskripsi' => 'nullable|string|max:2000',
             'foto' => 'nullable|string|max:255',
             'status' => 'sometimes|required|in:menunggu,diverifikasi,ditolak,selesai',
         ]);
+
+        // Perbarui kategori jika ketinggian diubah
+        if (isset($validated['ketinggian_genangan'])) {
+            $validated['tingkat_genangan'] = $this->tentukanKategori(
+                $validated['ketinggian_genangan']
+            );
+        }
 
         $laporan->update($validated);
 

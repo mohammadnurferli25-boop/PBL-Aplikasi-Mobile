@@ -16,6 +16,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
+    // Pengelolaan profil pengguna
+    Route::put('/profile', [AuthController::class, 'updateProfile']);
+
     // Pengelolaan laporan
     Route::apiResource('laporan', LaporanController::class);
 });

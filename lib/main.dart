@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'pages/auth/welcome_page.dart';
 
-import 'admin/admin_page.dart';
-
 void main() {
   runApp(const GenangLaporApp());
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
 import '../masyarakat/masyarakat_home_page.dart';
+import '../admin/admin_page.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -13,20 +14,19 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController emailController = TextEditingController();
-
   final TextEditingController passwordController = TextEditingController();
 
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
 
+  final AuthService authService = AuthService();
+
   bool isPasswordHidden = true;
   bool isLoading = false;
 
-  // ==========================================================
+  // ==========================================
   // FUNGSI LOGIN
-  // ==========================================================
-
-  void login() async {
-    // Cek validasi form
+  // ==========================================
+  Future<void> login() async {
     if (!formKey.currentState!.validate()) {
       return;
     }
@@ -35,17 +35,15 @@ class _LoginPageState extends State<LoginPage> {
       isLoading = true;
     });
 
-    // Simulasi proses login
-    await Future.delayed(const Duration(milliseconds: 800));
+    try {
+      final user = await authService.login(
+        email: emailController.text.trim().toLowerCase(),
+        password: passwordController.text,
+      );
 
-    String email = emailController.text.trim().toLowerCase();
-
-    String password = passwordController.text;
-
-    if (akunUsers.containsKey(email) && akunUsers[email] == password) {
-      emailPenggunaAktif = email;
-      rolePenggunaAktif = roleUsers[email] ?? 'masyarakat';
       if (!mounted) return;
+
+      final role = user['role']?.toString().toLowerCase();
 
       setState(() {
         isLoading = false;
@@ -65,26 +63,44 @@ class _LoginPageState extends State<LoginPage> {
         ),
       );
 
-      await Future.delayed(const Duration(milliseconds: 800));
+      await Future.delayed(const Duration(milliseconds: 500));
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const MasyarakatHomePage()),
-      );
-    } else {
+      // Arahkan pengguna berdasarkan role.
+      if (role == 'admin') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const AdminPage()),
+        );
+      } else if (role == 'masyarakat') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const MasyarakatHomePage()),
+        );
+      } else {
+        await authService.logout();
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Colors.red,
+            content: Text('Hak akses akun tidak dikenali.'),
+          ),
+        );
+      }
+    } catch (e) {
       if (!mounted) return;
 
       setState(() {
         isLoading = false;
       });
 
+      final errorMessage = e.toString().replaceFirst('Exception: ', '');
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Colors.red,
-          content: Text('Email atau password salah.'),
-        ),
+        SnackBar(backgroundColor: Colors.red, content: Text(errorMessage)),
       );
     }
   }
@@ -96,10 +112,9 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  // ==========================================================
+  // ==========================================
   // TAMPILAN LOGIN
-  // ==========================================================
-
+  // ==========================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -109,23 +124,16 @@ class _LoginPageState extends State<LoginPage> {
             padding: const EdgeInsets.all(24),
             child: Form(
               key: formKey,
-
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-
                 children: [
-                  // =================================================
                   // LOGO
-                  // =================================================
-
                   Container(
                     width: 90,
                     height: 90,
-
                     decoration: BoxDecoration(
                       color: Colors.blue,
                       shape: BoxShape.circle,
-
                       boxShadow: [
                         BoxShadow(
                           color: Colors.blue.withValues(alpha: 0.2),
@@ -134,7 +142,6 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ],
                     ),
-
                     child: const Icon(
                       Icons.water_drop,
                       color: Colors.white,
@@ -144,13 +151,10 @@ class _LoginPageState extends State<LoginPage> {
 
                   const SizedBox(height: 24),
 
-                  // =================================================
                   // JUDUL
-                  // =================================================
                   const Text(
                     'GenangLapor',
                     textAlign: TextAlign.center,
-
                     style: TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.bold,
@@ -163,25 +167,18 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'Laporkan genangan di sekitar Anda',
                     textAlign: TextAlign.center,
-
                     style: TextStyle(color: Colors.grey, fontSize: 14),
                   ),
 
                   const SizedBox(height: 35),
 
-                  // =================================================
                   // CARD LOGIN
-                  // =================================================
                   Container(
                     padding: const EdgeInsets.all(20),
-
                     decoration: BoxDecoration(
                       color: Colors.white,
-
                       borderRadius: BorderRadius.circular(20),
-
                       border: Border.all(color: Colors.grey.shade200),
-
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.04),
@@ -190,14 +187,11 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       ],
                     ),
-
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-
                       children: [
                         const Text(
                           'Selamat Datang 👋',
-
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -208,18 +202,14 @@ class _LoginPageState extends State<LoginPage> {
 
                         const Text(
                           'Silakan masuk untuk melanjutkan.',
-
                           style: TextStyle(color: Colors.grey, fontSize: 14),
                         ),
 
                         const SizedBox(height: 25),
 
-                        // =================================================
                         // EMAIL
-                        // =================================================
                         const Text(
                           'Email',
-
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
@@ -230,18 +220,14 @@ class _LoginPageState extends State<LoginPage> {
 
                         TextFormField(
                           controller: emailController,
-
                           keyboardType: TextInputType.emailAddress,
-
                           decoration: const InputDecoration(
                             hintText: 'Masukkan email Anda',
-
                             prefixIcon: Icon(
                               Icons.email_outlined,
                               color: Colors.blue,
                             ),
                           ),
-
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
                               return 'Email wajib diisi';
@@ -257,12 +243,9 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 18),
 
-                        // =================================================
                         // PASSWORD
-                        // =================================================
                         const Text(
                           'Password',
-
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
@@ -273,24 +256,19 @@ class _LoginPageState extends State<LoginPage> {
 
                         TextFormField(
                           controller: passwordController,
-
                           obscureText: isPasswordHidden,
-
                           decoration: InputDecoration(
                             hintText: 'Masukkan password',
-
                             prefixIcon: const Icon(
                               Icons.lock_outline,
                               color: Colors.blue,
                             ),
-
                             suffixIcon: IconButton(
                               onPressed: () {
                                 setState(() {
                                   isPasswordHidden = !isPasswordHidden;
                                 });
                               },
-
                               icon: Icon(
                                 isPasswordHidden
                                     ? Icons.visibility_outlined
@@ -298,14 +276,13 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ),
                           ),
-
                           validator: (value) {
                             if (value == null || value.isEmpty) {
                               return 'Password wajib diisi';
                             }
 
-                            if (value.length < 6) {
-                              return 'Password minimal 6 karakter';
+                            if (value.length < 8) {
+                              return 'Password minimal 8 karakter';
                             }
 
                             return null;
@@ -314,31 +291,23 @@ class _LoginPageState extends State<LoginPage> {
 
                         const SizedBox(height: 25),
 
-                        // =================================================
                         // TOMBOL LOGIN
-                        // =================================================
                         SizedBox(
                           width: double.infinity,
                           height: 52,
-
                           child: ElevatedButton(
                             onPressed: isLoading ? null : login,
-
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.blue,
-
                               foregroundColor: Colors.white,
-
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-
                             child: isLoading
                                 ? const SizedBox(
                                     width: 22,
                                     height: 22,
-
                                     child: CircularProgressIndicator(
                                       color: Colors.white,
                                       strokeWidth: 2,
@@ -346,7 +315,6 @@ class _LoginPageState extends State<LoginPage> {
                                   )
                                 : const Text(
                                     'Masuk',
-
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
@@ -360,19 +328,14 @@ class _LoginPageState extends State<LoginPage> {
 
                   const SizedBox(height: 25),
 
-                  // =================================================
                   // REGISTER
-                  // =================================================
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-
                     children: [
                       const Text(
                         'Belum punya akun?',
-
                         style: TextStyle(color: Colors.grey),
                       ),
-
                       TextButton(
                         onPressed: () {
                           Navigator.push(
@@ -382,7 +345,6 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           );
                         },
-
                         child: const Text(
                           'Daftar',
                           style: TextStyle(
@@ -393,44 +355,6 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 10),
-
-                  // =================================================
-                  // AKUN DEMO
-                  // =================================================
-                  Container(
-                    padding: const EdgeInsets.all(12),
-
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade50,
-
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-
-                    child: const Column(
-                      children: [
-                        Text(
-                          'Akun Demo',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.blue,
-                          ),
-                        ),
-
-                        SizedBox(height: 4),
-
-                        Text(
-                          'Email: demo@gmail.com\n'
-                          'Password: 12345678',
-
-                          textAlign: TextAlign.center,
-
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -440,7 +364,3 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 }
-
-// ============================================================
-// REGISTER PAGE
-// ============================================================

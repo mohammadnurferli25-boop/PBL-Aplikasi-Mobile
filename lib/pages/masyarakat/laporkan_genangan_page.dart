@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
@@ -18,15 +19,35 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
   final TextEditingController deskripsiController = TextEditingController();
 
-  String tingkatGenangan = 'Sedang';
+  final TextEditingController ketinggianController = TextEditingController();
 
   double? latitude;
   double? longitude;
 
   bool isLoadingLocation = false;
   bool isSubmitting = false;
+
   final ImagePicker _picker = ImagePicker();
   XFile? _fotoGenangan;
+
+  // ==========================================================
+  // KATEGORI GENANGAN OTOMATIS
+  // ==========================================================
+
+  int? get ketinggianGenangan {
+    return int.tryParse(ketinggianController.text.trim());
+  }
+
+  String? get kategoriGenangan {
+    final tinggi = ketinggianGenangan;
+
+    if (tinggi == null) return null;
+    if (tinggi <= 30) return 'Rendah';
+    if (tinggi <= 60) return 'Sedang';
+
+    return 'Tinggi';
+  }
+
   // ==========================================================
   // MENGAMBIL LOKASI
   // ==========================================================
@@ -103,9 +124,10 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
         locationSettings: locationSettings,
       );
 
+      if (!mounted) return;
+
       setState(() {
         latitude = position.latitude;
-
         longitude = position.longitude;
 
         lokasiController.text =
@@ -115,16 +137,20 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
         isLoadingLocation = false;
       });
     } catch (e) {
+      if (!mounted) return;
+
       setState(() {
         isLoadingLocation = false;
       });
-
-      if (!mounted) return;
 
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Gagal mengambil lokasi: $e')));
     }
   }
+
+  // ==========================================================
+  // MEMILIH FOTO
+  // ==========================================================
 
   Future<void> _pilihFoto(ImageSource source) async {
     try {
@@ -149,8 +175,25 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
   // ==========================================================
   // MENGIRIM LAPORAN KE API LARAVEL
   // ==========================================================
+
   Future<void> _kirimLaporan() async {
     if (isSubmitting) return;
+
+    if (ketinggianController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Masukkan ketinggian genangan terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
+    if (ketinggianGenangan == null || ketinggianGenangan! < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ketinggian genangan tidak valid.')),
+      );
+      return;
+    }
 
     if (latitude == null || longitude == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -179,11 +222,12 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
       );
 
       request.headers['Accept'] = 'application/json';
+
       request.fields.addAll({
         'lokasi': lokasiController.text.trim(),
         'latitude': latitude.toString(),
         'longitude': longitude.toString(),
-        'tingkat_genangan': tingkatGenangan,
+        'ketinggian_genangan': ketinggianController.text.trim(),
         'deskripsi': deskripsiController.text.trim(),
       });
 
@@ -196,6 +240,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
       final streamedResponse = await request.send().timeout(
         const Duration(seconds: 60),
       );
+
       final response = await http.Response.fromStream(streamedResponse);
 
       String message = 'Gagal mengirim laporan.';
@@ -203,21 +248,23 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
       try {
         final decoded = jsonDecode(response.body);
+
         if (decoded is Map<String, dynamic>) {
           responseData = decoded;
           message = decoded['message']?.toString() ?? message;
 
-          // Tampilkan pesan validasi Laravel yang lebih spesifik.
           final errors = decoded['errors'];
+
           if (errors is Map && errors.isNotEmpty) {
             final firstError = errors.values.first;
+
             if (firstError is List && firstError.isNotEmpty) {
               message = firstError.first.toString();
             }
           }
         }
       } on FormatException {
-        // Respons bukan JSON; gunakan pesan umum di bawah.
+        // Respons bukan JSON.
       }
 
       if (!mounted) return;
@@ -236,10 +283,12 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
         setState(() {
           lokasiController.clear();
           deskripsiController.clear();
+          ketinggianController.clear();
+
           latitude = null;
           longitude = null;
+
           _fotoGenangan = null;
-          tingkatGenangan = 'Sedang';
         });
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -267,16 +316,21 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
     }
   }
 
+  // ==========================================================
+  // DISPOSE
+  // ==========================================================
+
   @override
   void dispose() {
     lokasiController.dispose();
     deskripsiController.dispose();
+    ketinggianController.dispose();
 
     super.dispose();
   }
 
   // ==========================================================
-  // TAMPILAN LAPORAN
+  // TAMPILAN FORM LAPORAN
   // ==========================================================
 
   @override
@@ -285,10 +339,8 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
       appBar: AppBar(
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
-
         title: const Text(
           'Laporkan Genangan',
-
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
@@ -302,7 +354,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
           children: [
             const Text(
               'Form Pelaporan',
-
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
 
@@ -310,7 +361,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
             const Text(
               'Isi informasi genangan yang Anda temukan.',
-
               style: TextStyle(color: Colors.grey),
             ),
 
@@ -321,7 +371,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             // =================================================
             const Text(
               'Lokasi Genangan',
-
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
 
@@ -329,14 +378,10 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
             TextField(
               controller: lokasiController,
-
               readOnly: true,
-
               decoration: InputDecoration(
                 hintText: 'Belum ada lokasi',
-
                 prefixIcon: const Icon(Icons.location_on, color: Colors.blue),
-
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -348,7 +393,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             SizedBox(
               width: double.infinity,
               height: 48,
-
               child: OutlinedButton.icon(
                 onPressed: isLoadingLocation ? null : getCurrentLocation,
 
@@ -356,7 +400,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.my_location),
@@ -377,22 +420,16 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             if (latitude != null && longitude != null)
               Container(
                 width: double.infinity,
-
                 padding: const EdgeInsets.all(14),
-
                 decoration: BoxDecoration(
                   color: Colors.green.shade50,
-
                   borderRadius: BorderRadius.circular(12),
-
                   border: Border.all(color: Colors.green.shade200),
                 ),
-
                 child: Text(
                   'Lokasi berhasil diambil\n'
                   'Latitude: ${latitude!.toStringAsFixed(7)}\n'
                   'Longitude: ${longitude!.toStringAsFixed(7)}',
-
                   style: const TextStyle(
                     color: Colors.green,
                     fontWeight: FontWeight.w600,
@@ -403,42 +440,59 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             const SizedBox(height: 20),
 
             // =================================================
-            // TINGKAT GENANGAN
+            // KETINGGIAN GENANGAN
             // =================================================
             const Text(
-              'Tingkat Genangan',
-
+              'Ketinggian Genangan',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 8),
 
-            DropdownButtonFormField<String>(
-              initialValue: tingkatGenangan,
-
+            TextField(
+              controller: ketinggianController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (value) {
+                setState(() {});
+              },
               decoration: InputDecoration(
+                hintText: 'Masukkan ketinggian dalam cm',
                 prefixIcon: const Icon(Icons.water_drop, color: Colors.blue),
-
+                suffixText: 'cm',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
+            ),
 
-              items: const [
-                DropdownMenuItem(value: 'Rendah', child: Text('Rendah')),
+            const SizedBox(height: 10),
 
-                DropdownMenuItem(value: 'Sedang', child: Text('Sedang')),
-
-                DropdownMenuItem(value: 'Tinggi', child: Text('Tinggi')),
-              ],
-
-              onChanged: (value) {
-                if (value == null) return;
-
-                setState(() {
-                  tingkatGenangan = value;
-                });
-              },
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.blue.shade100),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline, color: Colors.blue),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      kategoriGenangan == null
+                          ? 'Kategori genangan akan ditentukan otomatis.'
+                          : 'Kategori genangan: ${kategoriGenangan!}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.blue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 20),
@@ -448,7 +502,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             // =================================================
             const Text(
               'Deskripsi',
-
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
 
@@ -456,12 +509,9 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
             TextField(
               controller: deskripsiController,
-
               maxLines: 5,
-
               decoration: InputDecoration(
                 hintText: 'Jelaskan kondisi genangan...',
-
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -471,11 +521,10 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             const SizedBox(height: 20),
 
             // =================================================
-            // FOTO
+            // FOTO GENANGAN
             // =================================================
             const Text(
               'Foto Genangan',
-
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
 
@@ -517,7 +566,9 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                           ),
                         ),
                 ),
+
                 const SizedBox(height: 12),
+
                 Row(
                   children: [
                     Expanded(
@@ -527,7 +578,9 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                         label: const Text('Kamera'),
                       ),
                     ),
+
                     const SizedBox(width: 10),
+
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => _pilihFoto(ImageSource.gallery),
@@ -537,6 +590,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                     ),
                   ],
                 ),
+
                 if (_fotoGenangan != null)
                   TextButton.icon(
                     onPressed: () {
@@ -558,9 +612,9 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             SizedBox(
               width: double.infinity,
               height: 52,
-
               child: ElevatedButton.icon(
                 onPressed: isSubmitting ? null : _kirimLaporan,
+
                 icon: isSubmitting
                     ? const SizedBox(
                         width: 20,
@@ -571,6 +625,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                         ),
                       )
                     : const Icon(Icons.send),
+
                 label: Text(
                   isSubmitting ? 'Mengirim...' : 'Kirim Laporan',
                   style: const TextStyle(
@@ -586,6 +641,3 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
     );
   }
 }
-// ============================================================
-// HALAMAN DAFTAR LAPORAN MASYARAKAT
-// ============================================================

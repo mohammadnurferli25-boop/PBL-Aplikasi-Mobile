@@ -82,6 +82,61 @@ class AuthController extends Controller
         ]);
     }
 
+
+    /**
+     * Memperbarui profil pengguna yang sedang login.
+     */
+    public function updateProfile(Request $request)
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                'unique:users,email,' . $user->id,
+            ],
+            'current_password' => [
+                'nullable',
+                'required_with:new_password',
+                'string',
+            ],
+            'new_password' => [
+                'nullable',
+                'required_with:current_password',
+                'string',
+                'min:8',
+                'confirmed',
+            ],
+        ]);
+
+        // Verifikasi password lama jika pengguna ingin mengganti password.
+        if (!empty($validated['new_password'])) {
+            if (
+                empty($validated['current_password']) ||
+                !Hash::check($validated['current_password'], $user->password)
+            ) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['Password lama tidak sesuai.'],
+                ]);
+            }
+
+            // Model User menggunakan cast password: hashed.
+            $user->password = $validated['new_password'];
+        }
+
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+        $user->save();
+
+        return response()->json([
+            'message' => 'Profil berhasil diperbarui.',
+            'user' => $user,
+        ]);
+    }
+
     /**
      * Logout dan cabut token yang sedang digunakan.
      */
