@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Alamat Laravel API.
-const String baseUrl = 'http://192.168.1.5:8000/api';
+// Alamat API untuk menjalankan Flutter Web di laptop (Edge)
+const String baseUrl = 'http://127.0.0.1:8000/api';
+
+// Alamat API untuk mengakses backend dari perangkat lain
+const String baseUrlLAN = 'http://192.168.1.5:8000/api';
 
 // Data pengguna yang sedang login.
 String? emailPenggunaAktif;
