@@ -26,9 +26,12 @@ class LaporanController extends Controller
         $user = $request->user();
 
         if ($user->role === 'admin') {
-            $laporans = Laporan::latest()->get();
+            $laporans = Laporan::with('user:id,name,email')
+                ->latest()
+                ->get();
         } else {
-            $laporans = Laporan::where('user_id', $user->id)
+            $laporans = Laporan::with('user:id,name,email')
+                ->where('user_id', $user->id)
                 ->latest()
                 ->get();
         }
@@ -84,6 +87,8 @@ class LaporanController extends Controller
             403,
             'Kamu tidak memiliki akses ke laporan ini.'
         );
+
+        $laporan->load('user:id,name,email');
 
         return response()->json([
             'success' => true,

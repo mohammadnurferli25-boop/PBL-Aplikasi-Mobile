@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../services/auth_service.dart';
 import 'profil_admin_page.dart';
+import 'daftar_laporan_admin_page.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
@@ -350,6 +351,22 @@ class _AdminPageState extends State<AdminPage> {
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
+
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const DaftarLaporanAdminPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.list_alt),
+                  label: const Text('Lihat Semua Laporan'),
+                ),
+              ),
 
               if (daftarLaporan.isEmpty)
                 Container(
