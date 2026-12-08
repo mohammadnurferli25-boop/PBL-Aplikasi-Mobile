@@ -7,6 +7,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 
+import '../../services/auth_service.dart';
+
 class LaporkanGenanganPage extends StatefulWidget {
   const LaporkanGenanganPage({super.key});
 
@@ -216,13 +218,27 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
     });
 
     try {
+      // Mengambil token pengguna yang sedang login.
+      final authService = AuthService();
+      final token = await authService.getToken();
+
+      if (token == null || token.isEmpty) {
+        throw Exception('Sesi login tidak ditemukan. Silakan login kembali.');
+      }
+
+      // Menggunakan baseUrl yang sama dengan AuthService.
       final request = http.MultipartRequest(
         'POST',
-        Uri.parse('http://172.20.10.3:8000/api/laporan'),
+        Uri.parse('$baseUrl/laporan'),
       );
 
-      request.headers['Accept'] = 'application/json';
+      // Header autentikasi.
+      request.headers.addAll({
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      });
 
+      // Data laporan.
       request.fields.addAll({
         'lokasi': lokasiController.text.trim(),
         'latitude': latitude.toString(),
@@ -231,6 +247,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
         'deskripsi': deskripsiController.text.trim(),
       });
 
+      // Mengunggah foto jika pengguna memilih foto.
       if (_fotoGenangan != null) {
         request.files.add(
           await http.MultipartFile.fromPath('foto', _fotoGenangan!.path),
@@ -303,7 +320,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Koneksi ke server gagal: $e'),
+          content: Text('Gagal mengirim laporan: $e'),
           backgroundColor: Colors.red,
         ),
       );
