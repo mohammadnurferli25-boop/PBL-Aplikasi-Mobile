@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 
 import '../../services/auth_service.dart';
 
@@ -31,6 +32,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
   final ImagePicker _picker = ImagePicker();
   XFile? _fotoGenangan;
+  Uint8List? _fotoGenanganBytes;
 
   // ==========================================================
   // KATEGORI GENANGAN OTOMATIS
@@ -150,11 +152,18 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
     }
   }
 
-  // ==========================================================
-  // MEMILIH FOTO
-  // ==========================================================
-
+  // Method utama untuk memilih foto.
+  // Otomatis menentukan method berdasarkan platform.
   Future<void> _pilihFoto(ImageSource source) async {
+    if (kIsWeb) {
+      await _pilihFotoWeb(source);
+    } else {
+      await _pilihFotoMobile(source);
+    }
+  }
+
+  // Method lama untuk Android, iOS, dan desktop.
+  Future<void> _pilihFotoMobile(ImageSource source) async {
     try {
       final XFile? image = await _picker.pickImage(
         source: source,
@@ -165,6 +174,34 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
       setState(() {
         _fotoGenangan = image;
+        _fotoGenanganBytes = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal mengambil foto: $e')));
+    }
+  }
+
+  // Method baru khusus Flutter Web.
+  Future<void> _pilihFotoWeb(ImageSource source) async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        imageQuality: 80,
+      );
+
+      if (image == null || !mounted) return;
+
+      // Membaca foto menjadi bytes agar dapat digunakan di browser.
+      final Uint8List bytes = await image.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        _fotoGenangan = image;
+        _fotoGenanganBytes = bytes;
       });
     } catch (e) {
       if (!mounted) return;
@@ -247,11 +284,27 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
         'deskripsi': deskripsiController.text.trim(),
       });
 
-      // Mengunggah foto jika pengguna memilih foto.
+      // Mengunggah foto sesuai platform.
       if (_fotoGenangan != null) {
-        request.files.add(
-          await http.MultipartFile.fromPath('foto', _fotoGenangan!.path),
-        );
+        if (kIsWeb) {
+          // Upload khusus Flutter Web.
+          if (_fotoGenanganBytes == null) {
+            throw Exception('Data foto Web tidak ditemukan.');
+          }
+
+          request.files.add(
+            http.MultipartFile.fromBytes(
+              'foto',
+              _fotoGenanganBytes!,
+              filename: _fotoGenangan!.name,
+            ),
+          );
+        } else {
+          // Upload lama untuk Android, iOS, dan desktop.
+          request.files.add(
+            await http.MultipartFile.fromPath('foto', _fotoGenangan!.path),
+          );
+        }
       }
 
       final streamedResponse = await request.send().timeout(
@@ -306,6 +359,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
           longitude = null;
 
           _fotoGenangan = null;
+          _fotoGenanganBytes = null;
         });
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -575,12 +629,19 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                         )
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.file(
-                            File(_fotoGenangan!.path),
-                            width: double.infinity,
-                            height: 200,
-                            fit: BoxFit.cover,
-                          ),
+                          child: kIsWeb
+                              ? Image.memory(
+                                  _fotoGenanganBytes!,
+                                  width: double.infinity,
+                                  height: 200,
+                                  fit: BoxFit.cover,
+                                )
+                              : Image.file(
+                                  File(_fotoGenangan!.path),
+                                  width: double.infinity,
+                                  height: 200,
+                                  fit: BoxFit.cover,
+                                ),
                         ),
                 ),
 
@@ -613,6 +674,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                     onPressed: () {
                       setState(() {
                         _fotoGenangan = null;
+                        _fotoGenanganBytes = null;
                       });
                     },
                     icon: const Icon(Icons.delete_outline),

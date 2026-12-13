@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../services/auth_service.dart';
+import 'detail_laporan_admin_page.dart';
 
 class DaftarLaporanAdminPage extends StatefulWidget {
   const DaftarLaporanAdminPage({super.key});
@@ -118,6 +119,17 @@ class _DaftarLaporanAdminPageState extends State<DaftarLaporanAdminPage> {
     }
   }
 
+  void bukaDetailLaporan(dynamic laporan) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetailLaporanAdminPage(
+          laporan: Map<String, dynamic>.from(laporan as Map),
+        ),
+      ),
+    );
+  }
+
   Widget itemLaporan(dynamic laporan) {
     final lokasi = laporan['lokasi']?.toString() ?? 'Lokasi tidak tersedia';
 
@@ -136,71 +148,98 @@ class _DaftarLaporanAdminPageState extends State<DaftarLaporanAdminPage> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
+      child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.location_on, color: Color(0xFF0056B3), size: 20),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  lokasi,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => bukaDetailLaporan(laporan),
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on,
+                      color: Color(0xFF0056B3),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        lokasi,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: Colors.grey),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.person_outline,
+                      size: 17,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        namaPelapor,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    const Icon(Icons.water, size: 17, color: Colors.grey),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$ketinggian cm • $tingkat',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: warna.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    teksStatus(status),
+                    style: TextStyle(
+                      color: warna,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(Icons.person_outline, size: 17, color: Colors.grey),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  namaPelapor,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              const Icon(Icons.water, size: 17, color: Colors.grey),
-              const SizedBox(width: 6),
-              Text(
-                '$ketinggian cm • $tingkat',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(
-              color: warna.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              teksStatus(status),
-              style: TextStyle(
-                color: warna,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -275,6 +314,7 @@ class _DaftarLaporanAdminPageState extends State<DaftarLaporanAdminPage> {
               ],
               onChanged: (value) {
                 if (value == null) return;
+
                 setState(() {
                   filterStatus = value;
                 });
