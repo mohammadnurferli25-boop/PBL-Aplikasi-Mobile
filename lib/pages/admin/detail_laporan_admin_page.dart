@@ -1,18 +1,36 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../../services/auth_service.dart';
 
-class DetailLaporanAdminPage extends StatelessWidget {
+class DetailLaporanAdminPage extends StatefulWidget {
   final Map<String, dynamic> laporan;
 
   const DetailLaporanAdminPage({super.key, required this.laporan});
 
+  @override
+  State<DetailLaporanAdminPage> createState() => _DetailLaporanAdminPageState();
+}
+
+class _DetailLaporanAdminPageState extends State<DetailLaporanAdminPage> {
   static const Color warnaUtama = Color(0xFF0056B3);
   static const Color warnaLatar = Color(0xFFF2F5FA);
 
+  late Map<String, dynamic> laporanData;
+
+  bool isProcessing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    laporanData = Map<String, dynamic>.from(widget.laporan);
+  }
+
   // Mengambil informasi pelapor.
   String get namaPelapor {
-    final user = laporan['user'];
+    final user = laporanData['user'];
 
     if (user is Map) {
       return user['name']?.toString() ?? 'Nama tidak tersedia';
@@ -22,7 +40,7 @@ class DetailLaporanAdminPage extends StatelessWidget {
   }
 
   String get emailPelapor {
-    final user = laporan['user'];
+    final user = laporanData['user'];
 
     if (user is Map) {
       return user['email']?.toString() ?? 'Email tidak tersedia';
@@ -31,9 +49,19 @@ class DetailLaporanAdminPage extends StatelessWidget {
     return 'Email tidak tersedia';
   }
 
+  // Mengambil status laporan.
+  String get statusLaporan {
+    return laporanData['status']?.toString().toLowerCase() ?? 'menunggu';
+  }
+
+  // Menentukan apakah laporan masih bisa diproses.
+  bool get bisaDiproses {
+    return statusLaporan == 'menunggu';
+  }
+
   // Mengubah status menjadi teks yang mudah dibaca.
   String get teksStatus {
-    switch (laporan['status']?.toString().toLowerCase()) {
+    switch (statusLaporan) {
       case 'menunggu':
         return 'Menunggu Verifikasi';
       case 'diverifikasi':
@@ -49,7 +77,7 @@ class DetailLaporanAdminPage extends StatelessWidget {
 
   // Menentukan warna berdasarkan status.
   Color get warnaStatus {
-    switch (laporan['status']?.toString().toLowerCase()) {
+    switch (statusLaporan) {
       case 'menunggu':
         return Colors.orange;
       case 'diverifikasi':
@@ -65,7 +93,7 @@ class DetailLaporanAdminPage extends StatelessWidget {
 
   // Mengubah tanggal dari API menjadi format Indonesia.
   String get tanggalLaporan {
-    final tanggal = laporan['created_at']?.toString();
+    final tanggal = laporanData['created_at']?.toString();
 
     if (tanggal == null || tanggal.isEmpty) {
       return 'Tanggal tidak tersedia';
@@ -90,15 +118,14 @@ class DetailLaporanAdminPage extends StatelessWidget {
 
   // Menentukan URL foto dari Laravel Storage.
   String? get fotoUrl {
-    final foto = laporan['foto']?.toString().trim();
+    final foto = laporanData['foto']?.toString().trim();
 
-    if (foto == null || foto.isEmpty) {
+    if (foto == null || foto.isEmpty || foto == 'null') {
       return null;
     }
 
     final uri = Uri.tryParse(foto);
 
-    // Jika API memberikan URL lengkap.
     if (uri != null &&
         uri.hasScheme &&
         (uri.scheme == 'http' || uri.scheme == 'https')) {
@@ -114,6 +141,251 @@ class DetailLaporanAdminPage extends StatelessWidget {
     }
 
     return '$rootUrl/storage/$path';
+  }
+
+  // Dialog konfirmasi verifikasi.
+  Future<bool> konfirmasiStatus(String status) async {
+    final hasil = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text(
+            'Verifikasi Laporan?',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: const Text(
+            'Apakah kamu yakin ingin memverifikasi laporan ini?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Ya, Verifikasi'),
+            ),
+          ],
+        );
+      },
+    );
+
+    return hasil ?? false;
+  }
+
+  // Dialog untuk meminta alasan penolakan laporan.
+  Future<String?> dialogAlasanPenolakan() async {
+    final controller = TextEditingController();
+
+    final hasil = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final alasanValid = controller.text.trim().isNotEmpty;
+
+            return AlertDialog(
+              title: const Text(
+                'Alasan Penolakan',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Tuliskan alasan mengapa laporan ini ditolak. '
+                    'Alasan ini akan dapat dilihat oleh pelapor.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 15),
+                  TextField(
+                    controller: controller,
+                    maxLines: 4,
+                    maxLength: 1000,
+                    decoration: InputDecoration(
+                      hintText:
+                          'Contoh: Foto tidak menunjukkan kondisi genangan.',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignLabelWithHint: true,
+                    ),
+                    onChanged: (_) {
+                      setDialogState(() {});
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  onPressed: alasanValid
+                      ? () {
+                          Navigator.pop(dialogContext, controller.text.trim());
+                        }
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Tolak Laporan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    controller.dispose();
+
+    return hasil;
+  }
+
+  // Mengirim perubahan status dan alasan penolakan ke Laravel.
+  Future<void> ubahStatus(String status) async {
+    if (isProcessing || !bisaDiproses) return;
+
+    final id = laporanData['id'];
+
+    if (id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ID laporan tidak ditemukan.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    String? alasanPenolakan;
+
+    if (status == 'ditolak') {
+      alasanPenolakan = await dialogAlasanPenolakan();
+
+      if (alasanPenolakan == null || !mounted) return;
+    } else {
+      final setuju = await konfirmasiStatus(status);
+
+      if (!setuju || !mounted) return;
+    }
+
+    setState(() {
+      isProcessing = true;
+    });
+
+    try {
+      final token = await AuthService().getToken();
+
+      if (token == null || token.isEmpty) {
+        throw Exception('Token login tidak ditemukan. Silakan login kembali.');
+      }
+
+      final Map<String, dynamic> body = {'status': status};
+
+      if (status == 'ditolak') {
+        body['alasan_penolakan'] = alasanPenolakan;
+      }
+
+      final response = await http
+          .patch(
+            Uri.parse('$baseUrl/laporan/$id'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final data = response.body.isNotEmpty ? jsonDecode(response.body) : {};
+
+      if (response.statusCode == 200) {
+        if (!mounted) return;
+
+        setState(() {
+          laporanData['status'] = status;
+
+          if (status == 'ditolak') {
+            laporanData['alasan_penolakan'] = alasanPenolakan;
+          } else {
+            laporanData['alasan_penolakan'] = null;
+          }
+
+          if (data is Map && data['data'] is Map) {
+            laporanData.addAll(Map<String, dynamic>.from(data['data']));
+          }
+
+          isProcessing = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              status == 'diverifikasi'
+                  ? 'Laporan berhasil diverifikasi.'
+                  : 'Laporan berhasil ditolak.',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else if (response.statusCode == 401) {
+        throw Exception('Sesi login berakhir. Silakan login kembali.');
+      } else if (response.statusCode == 403) {
+        throw Exception('Kamu tidak memiliki akses untuk mengubah laporan.');
+      } else if (response.statusCode == 422) {
+        String pesan = 'Data yang dikirim tidak valid.';
+
+        if (data is Map) {
+          pesan = data['message']?.toString() ?? pesan;
+
+          final errors = data['errors'];
+
+          if (errors is Map &&
+              errors['alasan_penolakan'] is List &&
+              (errors['alasan_penolakan'] as List).isNotEmpty) {
+            pesan = (errors['alasan_penolakan'] as List).first.toString();
+          }
+        }
+
+        throw Exception(pesan);
+      } else {
+        final pesan = data is Map ? data['message']?.toString() : null;
+
+        throw Exception(
+          pesan ?? 'Gagal mengubah status. Kode: ${response.statusCode}',
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isProcessing = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   // Widget untuk menampilkan judul bagian.
@@ -241,21 +513,133 @@ class DetailLaporanAdminPage extends StatelessWidget {
     );
   }
 
+  // Widget alasan penolakan.
+  Widget tampilanAlasanPenolakan() {
+    final alasan = laporanData['alasan_penolakan']?.toString().trim();
+
+    return kartuInformasi(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          judulBagian('Alasan Penolakan', Icons.info_outline),
+          const SizedBox(height: 12),
+          Text(
+            alasan == null || alasan.isEmpty
+                ? 'Alasan penolakan tidak tersedia.'
+                : alasan,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.6,
+              color: Colors.red,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Tombol tindakan Admin.
+  Widget tombolTindakan() {
+    if (!bisaDiproses) {
+      return kartuInformasi(
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, color: warnaStatus, size: 23),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Laporan ini sudah diproses dengan status "$teksStatus".',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return kartuInformasi(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          judulBagian('Tindakan Admin', Icons.admin_panel_settings_outlined),
+          const SizedBox(height: 8),
+          Text(
+            'Periksa laporan sebelum menentukan tindakan.',
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: isProcessing ? null : () => ubahStatus('diverifikasi'),
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Verifikasi Laporan'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: isProcessing ? null : () => ubahStatus('ditolak'),
+              icon: const Icon(Icons.cancel_outlined),
+              label: const Text('Tolak Laporan'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red,
+                side: const BorderSide(color: Colors.red),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          if (isProcessing) ...[
+            const SizedBox(height: 15),
+            const Center(
+              child: Column(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 8),
+                  Text(
+                    'Memproses perubahan status...',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final lokasi = laporan['lokasi']?.toString() ?? 'Lokasi tidak tersedia';
+    final lokasi = laporanData['lokasi']?.toString() ?? 'Lokasi tidak tersedia';
 
-    final latitude = laporan['latitude']?.toString() ?? '-';
+    final latitude = laporanData['latitude']?.toString() ?? '-';
 
-    final longitude = laporan['longitude']?.toString() ?? '-';
+    final longitude = laporanData['longitude']?.toString() ?? '-';
 
-    final tingkat = laporan['tingkat_genangan']?.toString() ?? '-';
+    final tingkat = laporanData['tingkat_genangan']?.toString() ?? '-';
 
-    final ketinggian = laporan['ketinggian_genangan']?.toString();
+    final ketinggian = laporanData['ketinggian_genangan']?.toString();
 
-    final deskripsi = laporan['deskripsi']?.toString() ?? 'Tidak ada deskripsi';
+    final deskripsi =
+        laporanData['deskripsi']?.toString() ?? 'Tidak ada deskripsi';
 
-    final id = laporan['id']?.toString() ?? '-';
+    final id = laporanData['id']?.toString() ?? '-';
 
     return Scaffold(
       backgroundColor: warnaLatar,
@@ -390,6 +774,17 @@ class DetailLaporanAdminPage extends StatelessWidget {
                 ],
               ),
             ),
+
+            const SizedBox(height: 16),
+
+            // Alasan penolakan hanya muncul jika status ditolak.
+            if (statusLaporan == 'ditolak') ...[
+              tampilanAlasanPenolakan(),
+              const SizedBox(height: 16),
+            ],
+
+            // Tindakan Admin.
+            tombolTindakan(),
 
             const SizedBox(height: 25),
           ],

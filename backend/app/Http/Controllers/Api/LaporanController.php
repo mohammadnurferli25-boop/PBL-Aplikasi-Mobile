@@ -67,6 +67,7 @@ class LaporanController extends Controller
 
         $validated['user_id'] = $request->user()->id;
         $validated['status'] = 'menunggu';
+        $validated['alasan_penolakan'] = null;
 
         $laporan = Laporan::create($validated);
 
@@ -113,6 +114,9 @@ class LaporanController extends Controller
             'deskripsi' => 'nullable|string|max:2000',
             'foto' => 'nullable|string|max:255',
             'status' => 'sometimes|required|in:menunggu,diverifikasi,ditolak,selesai',
+
+            // Alasan wajib jika status laporan ditolak
+            'alasan_penolakan' => 'required_if:status,ditolak|nullable|string|max:1000',
         ]);
 
         // Perbarui kategori jika ketinggian diubah
@@ -122,7 +126,20 @@ class LaporanController extends Controller
             );
         }
 
+        // Atur alasan penolakan berdasarkan status
+        if (isset($validated['status'])) {
+            if ($validated['status'] === 'ditolak') {
+                $validated['alasan_penolakan'] = trim(
+                    $validated['alasan_penolakan']
+                );
+            } else {
+                $validated['alasan_penolakan'] = null;
+            }
+        }
+
         $laporan->update($validated);
+
+        $laporan->refresh();
 
         return response()->json([
             'success' => true,
