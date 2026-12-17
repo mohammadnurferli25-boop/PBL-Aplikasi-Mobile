@@ -97,6 +97,7 @@ class LaporanController extends Controller
         ]);
     }
 
+
     // Memperbarui laporan: khusus admin
     public function update(Request $request, Laporan $laporan)
     {
@@ -115,38 +116,49 @@ class LaporanController extends Controller
             'foto' => 'nullable|string|max:255',
             'status' => 'sometimes|required|in:menunggu,diverifikasi,ditolak,selesai',
 
-            // Alasan wajib jika status laporan ditolak
             'alasan_penolakan' => 'required_if:status,ditolak|nullable|string|max:1000',
         ]);
 
-        // Perbarui kategori jika ketinggian diubah
-        if (isset($validated['ketinggian_genangan'])) {
-            $validated['tingkat_genangan'] = $this->tentukanKategori(
-                $validated['ketinggian_genangan']
-            );
-        }
+        // Jika status ditolak, pastikan alasan tidak kosong.
+        if (
+            isset($validated['status']) &&
+            $validated['status'] === 'ditolak'
+        ) {
+            $alasan = trim($validated['alasan_penolakan'] ?? '');
 
-        // Atur alasan penolakan berdasarkan status
-        if (isset($validated['status'])) {
-            if ($validated['status'] === 'ditolak') {
-                $validated['alasan_penolakan'] = trim(
-                    $validated['alasan_penolakan']
-                );
-            } else {
-                $validated['alasan_penolakan'] = null;
+            if ($alasan === '') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Alasan penolakan wajib diisi.',
+                    'errors' => [
+                        'alasan_penolakan' => [
+                            'Alasan penolakan wajib diisi.'
+                        ]
+                    ]
+                ], 422);
             }
+
+            $validated['alasan_penolakan'] = $alasan;
         }
 
+        // Jika status berubah selain ditolak, hapus alasan lama.
+        elseif (isset($validated['status'])) {
+            $validated['alasan_penolakan'] = null;
+        }
+
+        // Simpan perubahan ke database.
         $laporan->update($validated);
 
+        // Ambil kembali data terbaru.
         $laporan->refresh();
 
         return response()->json([
             'success' => true,
             'message' => 'Laporan berhasil diperbarui.',
-            'data' => $laporan,
-        ]);
+            'data' => $laporan->load('user:id,name,email'),
+        ], 200);
     }
+
 
     // Menghapus laporan: khusus admin
     public function destroy(Request $request, Laporan $laporan)

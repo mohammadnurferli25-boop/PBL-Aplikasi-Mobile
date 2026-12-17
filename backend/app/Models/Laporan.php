@@ -17,6 +17,7 @@ class Laporan extends Model
         'deskripsi',
         'foto',
         'status',
+        'alasan_penolakan',
     ];
 
     protected $casts = [
