@@ -99,8 +99,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 ),
                 if (latitude != null && longitude != null)
                   MarkerLayer(
@@ -117,10 +116,11 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                       ),
                     ],
                   ),
-                const RichAttributionWidget(
-                  attributions: [
-                    TextSourceAttribution('© OpenStreetMap contributors'),
-                  ],
+                ExpandableAttributionLayer(
+                  expandedBuilder: (context) => const Text(
+                    '© OpenStreetMap contributors',
+                    style: TextStyle(fontSize: 10),
+                  ),
                 ),
               ],
             ),
@@ -219,10 +219,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
         isLoadingLocation = false;
       });
 
-      mapController.move(
-        LatLng(position.latitude, position.longitude),
-        16,
-      );
+      mapController.move(LatLng(position.latitude, position.longitude), 16);
     } catch (e) {
       if (!mounted) return;
 
@@ -346,19 +343,17 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
         throw Exception('Sesi login tidak ditemukan. Silakan login kembali.');
       }
 
-      // Menggunakan baseUrl yang sama dengan AuthService.
+      // Mengirim laporan ke Laravel.
       final request = http.MultipartRequest(
         'POST',
         Uri.parse('$baseUrl/laporan'),
       );
 
-      // Header autentikasi.
       request.headers.addAll({
         'Accept': 'application/json',
         'Authorization': 'Bearer $token',
       });
 
-      // Data laporan.
       request.fields.addAll({
         'lokasi': lokasiController.text.trim(),
         'latitude': latitude.toString(),
@@ -370,7 +365,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
       // Mengunggah foto sesuai platform.
       if (_fotoGenangan != null) {
         if (kIsWeb) {
-          // Upload khusus Flutter Web.
           if (_fotoGenanganBytes == null) {
             throw Exception('Data foto Web tidak ditemukan.');
           }
@@ -383,7 +377,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             ),
           );
         } else {
-          // Upload lama untuk Android, iOS, dan desktop.
           request.files.add(
             await http.MultipartFile.fromPath('foto', _fotoGenangan!.path),
           );
@@ -423,6 +416,10 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
       if (!mounted) return;
 
       if (response.statusCode == 201 && responseData?['success'] == true) {
+        // Kembali ke Beranda Masyarakat.
+        Navigator.pop(context);
+
+        // Menampilkan notifikasi keberhasilan di Beranda.
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -432,18 +429,6 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
             backgroundColor: Colors.green,
           ),
         );
-
-        setState(() {
-          lokasiController.clear();
-          deskripsiController.clear();
-          ketinggianController.clear();
-
-          latitude = null;
-          longitude = null;
-
-          _fotoGenangan = null;
-          _fotoGenanganBytes = null;
-        });
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

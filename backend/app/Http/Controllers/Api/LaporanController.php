@@ -43,6 +43,40 @@ class LaporanController extends Controller
         ]);
     }
 
+        // Menampilkan laporan publik yang sudah diproses admin
+    public function laporanPublik()
+    {
+        $laporans = Laporan::select([
+                'id',
+                'user_id',
+                'lokasi',
+                'latitude',
+                'longitude',
+                'tingkat_genangan',
+                'ketinggian_genangan',
+                'deskripsi',
+                'foto',
+                'status',
+                'created_at',
+                'updated_at',
+            ])
+            ->with('user:id,name')
+            ->whereIn('status', [
+                'diverifikasi',
+                'ditolak',
+                'selesai',
+            ])
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Laporan publik berhasil diambil.',
+            'data' => $laporans,
+        ]);
+    }
+
+
     // Membuat laporan baru
     public function store(Request $request)
     {

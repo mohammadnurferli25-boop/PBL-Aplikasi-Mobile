@@ -18,16 +18,15 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
   bool isLoading = true;
   String? errorMessage;
 
+  String filterStatus = 'Semua';
+
   @override
   void initState() {
     super.initState();
     ambilLaporan();
   }
 
-  // ==========================================================
-  // MENGAMBIL DATA LAPORAN DARI LARAVEL
-  // ==========================================================
-
+  // Mengambil laporan publik dari Laravel
   Future<void> ambilLaporan() async {
     setState(() {
       isLoading = true;
@@ -44,7 +43,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
 
       final response = await http
           .get(
-            Uri.parse('$baseUrl/laporan'),
+            Uri.parse('$baseUrl/laporan-publik'),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
@@ -56,10 +55,14 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
         final hasil = jsonDecode(response.body);
 
         if (hasil is Map && hasil['data'] is List) {
+          final data = List<Map<String, dynamic>>.from(
+            hasil['data'].map((item) => Map<String, dynamic>.from(item)),
+          );
+
           if (!mounted) return;
 
           setState(() {
-            daftarLaporan = List<Map<String, dynamic>>.from(hasil['data']);
+            daftarLaporan = data;
             isLoading = false;
           });
         } else {
@@ -82,10 +85,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
     }
   }
 
-  // ==========================================================
-  // ALAMAT FOTO
-  // ==========================================================
-
+  // Mengubah path foto menjadi URL
   String? alamatFoto(dynamic foto) {
     if (foto == null || foto.toString().isEmpty) {
       return null;
@@ -102,108 +102,81 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
     return '${baseUrl.replaceFirst('/api', '')}/storage/$cleanPath';
   }
 
-  // ==========================================================
-  // TAMPILAN STATUS LAPORAN
-  // ==========================================================
-
+  // Warna status
   Color warnaStatus(String status) {
     switch (status.toLowerCase()) {
-      case 'menunggu':
-        return Colors.orange;
-
       case 'diverifikasi':
         return Colors.blue;
-
       case 'ditolak':
         return Colors.red;
-
       case 'selesai':
         return Colors.green;
-
       default:
         return Colors.grey;
     }
   }
 
+  // Nama status
   String namaStatus(String status) {
     switch (status.toLowerCase()) {
-      case 'menunggu':
-        return 'Menunggu Verifikasi';
-
       case 'diverifikasi':
         return 'Diverifikasi';
-
       case 'ditolak':
         return 'Ditolak';
-
       case 'selesai':
         return 'Selesai';
-
       default:
         return status;
     }
   }
 
-  // ==========================================================
-  // TAMPILAN ALASAN PENOLAKAN
-  // ==========================================================
+  // Filter laporan
+  List<Map<String, dynamic>> get laporanTerfilter {
+    if (filterStatus == 'Semua') {
+      return daftarLaporan;
+    }
 
-  Widget tampilanAlasanPenolakan(Map<String, dynamic> laporan) {
-    final alasan = laporan['alasan_penolakan']?.toString().trim();
+    return daftarLaporan.where((laporan) {
+      return laporan['status']?.toString().toLowerCase() ==
+          filterStatus.toLowerCase();
+    }).toList();
+  }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline, color: Colors.red.shade700),
-              const SizedBox(width: 8),
-              Text(
-                'Alasan Penolakan',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: Colors.red.shade700,
-                ),
-              ),
-            ],
-          ),
+  // Pilihan filter
+  Widget pilihanFilter() {
+    final pilihan = ['Semua', 'Diverifikasi', 'Ditolak', 'Selesai'];
 
-          const SizedBox(height: 8),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: pilihan.map((status) {
+          final terpilih = filterStatus == status;
 
-          Text(
-            alasan != null && alasan.isNotEmpty
-                ? alasan
-                : 'Alasan penolakan belum tersedia.',
-            style: const TextStyle(
-              fontSize: 14,
-              color: Colors.black87,
-              height: 1.5,
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(status),
+              selected: terpilih,
+              selectedColor: Colors.blue.shade100,
+              onSelected: (selected) {
+                setState(() {
+                  filterStatus = status;
+                });
+              },
             ),
-          ),
-        ],
+          );
+        }).toList(),
       ),
     );
   }
 
-  // ==========================================================
-  // TAMPILAN KARTU LAPORAN
-  // ==========================================================
-
+  // Kartu laporan publik
   Widget kartuLaporan(Map<String, dynamic> laporan) {
     final foto = alamatFoto(laporan['foto']);
-
-    final status = laporan['status']?.toString() ?? 'menunggu';
-
+    final status = laporan['status']?.toString() ?? '-';
     final warna = warnaStatus(status);
+
+    final namaPelapor = laporan['user']?['name']?.toString() ?? 'Masyarakat';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -213,7 +186,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // FOTO LAPORAN
+          // Foto laporan
           if (foto != null)
             Image.network(
               foto,
@@ -242,7 +215,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
               ),
             ),
 
-          // INFORMASI LAPORAN
+          // Informasi laporan
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -256,6 +229,20 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
                   ),
                 ),
 
+                const SizedBox(height: 8),
+
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.person_outline,
+                      size: 18,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text('Dilaporkan oleh: $namaPelapor')),
+                  ],
+                ),
+
                 const SizedBox(height: 12),
 
                 Text('Lokasi: ${laporan['lokasi'] ?? '-'}'),
@@ -263,7 +250,6 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
                 const SizedBox(height: 6),
 
                 Text('Latitude: ${laporan['latitude'] ?? '-'}'),
-
                 Text('Longitude: ${laporan['longitude'] ?? '-'}'),
 
                 const SizedBox(height: 8),
@@ -286,7 +272,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
 
                 const SizedBox(height: 14),
 
-                // STATUS LAPORAN
+                // Status laporan
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -301,13 +287,6 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
                     style: TextStyle(color: warna, fontWeight: FontWeight.bold),
                   ),
                 ),
-
-                // ALASAN PENOLAKAN
-                if (status.toLowerCase() == 'ditolak') ...[
-                  const SizedBox(height: 14),
-
-                  tampilanAlasanPenolakan(laporan),
-                ],
               ],
             ),
           ),
@@ -316,16 +295,12 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
     );
   }
 
-  // ==========================================================
-  // BUILD
-  // ==========================================================
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Laporan Saya',
+          'Laporan Masyarakat',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.blue,
@@ -338,7 +313,6 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
           ),
         ],
       ),
-
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : errorMessage != null
@@ -349,9 +323,7 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.cloud_off, size: 55, color: Colors.grey),
-
                     const SizedBox(height: 12),
-
                     const Text(
                       'Gagal mengambil data laporan',
                       style: TextStyle(
@@ -359,13 +331,9 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
                         fontSize: 16,
                       ),
                     ),
-
                     const SizedBox(height: 8),
-
                     Text(errorMessage!, textAlign: TextAlign.center),
-
                     const SizedBox(height: 15),
-
                     ElevatedButton.icon(
                       onPressed: ambilLaporan,
                       icon: const Icon(Icons.refresh),
@@ -375,34 +343,68 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
                 ),
               ),
             )
-          : daftarLaporan.isEmpty
-          ? RefreshIndicator(
-              onRefresh: ambilLaporan,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  SizedBox(height: 150),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Laporan Genangan Terverifikasi',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      const Text(
+                        'Lihat laporan genangan dari masyarakat '
+                        'yang telah diproses oleh admin.',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                      const SizedBox(height: 14),
+                      pilihanFilter(),
+                    ],
+                  ),
+                ),
 
-                  Icon(Icons.inbox_outlined, size: 65, color: Colors.grey),
-
-                  SizedBox(height: 12),
-
-                  Center(child: Text('Belum ada laporan genangan.')),
-                ],
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: ambilLaporan,
-              child: ListView.builder(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                itemCount: daftarLaporan.length,
-                itemBuilder: (context, index) {
-                  final laporan = daftarLaporan[index];
-
-                  return kartuLaporan(laporan);
-                },
-              ),
+                Expanded(
+                  child: laporanTerfilter.isEmpty
+                      ? RefreshIndicator(
+                          onRefresh: ambilLaporan,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: const [
+                              SizedBox(height: 100),
+                              Icon(
+                                Icons.inbox_outlined,
+                                size: 65,
+                                color: Colors.grey,
+                              ),
+                              SizedBox(height: 12),
+                              Center(
+                                child: Text(
+                                  'Belum ada laporan pada kategori ini.',
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: ambilLaporan,
+                          child: ListView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(16),
+                            itemCount: laporanTerfilter.length,
+                            itemBuilder: (context, index) {
+                              return kartuLaporan(laporanTerfilter[index]);
+                            },
+                          ),
+                        ),
+                ),
+              ],
             ),
     );
   }

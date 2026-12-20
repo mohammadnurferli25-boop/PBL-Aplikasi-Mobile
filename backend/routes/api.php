@@ -19,6 +19,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Pengelolaan profil pengguna
     Route::put('/profile', [AuthController::class, 'updateProfile']);
 
+    // Laporan Publik
+    Route::get('/laporan-publik', [LaporanController::Class, 'laporanPublik']);
+
     // Pengelolaan laporan
     Route::apiResource('laporan', LaporanController::class);
 });

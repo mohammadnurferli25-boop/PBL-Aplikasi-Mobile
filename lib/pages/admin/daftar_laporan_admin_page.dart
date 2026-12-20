@@ -134,12 +134,8 @@ class _DaftarLaporanAdminPageState extends State<DaftarLaporanAdminPage> {
 
   // Mengubah koordinat laporan menjadi angka yang dapat dibaca peta.
   LatLng? koordinatLaporan(dynamic laporan) {
-    final latitude = double.tryParse(
-      laporan['latitude']?.toString() ?? '',
-    );
-    final longitude = double.tryParse(
-      laporan['longitude']?.toString() ?? '',
-    );
+    final latitude = double.tryParse(laporan['latitude']?.toString() ?? '');
+    final longitude = double.tryParse(laporan['longitude']?.toString() ?? '');
 
     if (latitude == null || longitude == null) return null;
     if (latitude < -90 || latitude > 90) return null;
@@ -224,10 +220,11 @@ class _DaftarLaporanAdminPageState extends State<DaftarLaporanAdminPage> {
                           );
                         }).toList(),
                       ),
-                      const RichAttributionWidget(
-                        attributions: [
-                          TextSourceAttribution('OpenStreetMap contributors'),
-                        ],
+                      ExpandableAttributionLayer(
+                        expandedBuilder: (context) => const Text(
+                          '© OpenStreetMap contributors',
+                          style: TextStyle(fontSize: 10),
+                        ),
                       ),
                     ],
                   ),
