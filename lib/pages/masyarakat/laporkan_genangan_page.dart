@@ -7,6 +7,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../services/auth_service.dart';
 
@@ -26,6 +28,8 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
   double? latitude;
   double? longitude;
+
+  final MapController mapController = MapController();
 
   bool isLoadingLocation = false;
   bool isSubmitting = false;
@@ -50,6 +54,80 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
     if (tinggi <= 60) return 'Sedang';
 
     return 'Tinggi';
+  }
+
+  // ==========================================================
+  // PETA OPENSTREETMAP
+  // ==========================================================
+
+  Widget tampilanPeta() {
+    final titikAwal = latitude != null && longitude != null
+        ? LatLng(latitude!, longitude!)
+        : const LatLng(1.0456, 104.0305);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Pilih Titik Lokasi Genangan',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Tekan peta untuk menentukan titik lokasi genangan.',
+          style: TextStyle(color: Colors.grey),
+        ),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 280,
+            child: FlutterMap(
+              mapController: mapController,
+              options: MapOptions(
+                initialCenter: titikAwal,
+                initialZoom: 13,
+                onTap: (tapPosition, point) {
+                  setState(() {
+                    latitude = point.latitude;
+                    longitude = point.longitude;
+                    lokasiController.text =
+                        'Lat: ${point.latitude.toStringAsFixed(7)}, '
+                        'Lng: ${point.longitude.toStringAsFixed(7)}';
+                  });
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                ),
+                if (latitude != null && longitude != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: LatLng(latitude!, longitude!),
+                        width: 50,
+                        height: 50,
+                        child: const Icon(
+                          Icons.location_pin,
+                          color: Colors.red,
+                          size: 45,
+                        ),
+                      ),
+                    ],
+                  ),
+                const RichAttributionWidget(
+                  attributions: [
+                    TextSourceAttribution('© OpenStreetMap contributors'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   // ==========================================================
@@ -140,6 +218,11 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
 
         isLoadingLocation = false;
       });
+
+      mapController.move(
+        LatLng(position.latitude, position.longitude),
+        16,
+      );
     } catch (e) {
       if (!mounted) return;
 
@@ -237,7 +320,7 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
     if (latitude == null || longitude == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Silakan ambil lokasi GPS terlebih dahulu.'),
+          content: Text('Silakan ambil lokasi GPS atau pilih titik pada peta.'),
         ),
       );
       return;
@@ -482,6 +565,13 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
                 ),
               ),
             ),
+
+            const SizedBox(height: 18),
+
+            // =================================================
+            // PETA OPENSTREETMAP
+            // =================================================
+            tampilanPeta(),
 
             const SizedBox(height: 12),
 

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 
 import '../../services/auth_service.dart';
@@ -126,6 +128,111 @@ class _DaftarLaporanAdminPageState extends State<DaftarLaporanAdminPage> {
         builder: (context) => DetailLaporanAdminPage(
           laporan: Map<String, dynamic>.from(laporan as Map),
         ),
+      ),
+    );
+  }
+
+  // Mengubah koordinat laporan menjadi angka yang dapat dibaca peta.
+  LatLng? koordinatLaporan(dynamic laporan) {
+    final latitude = double.tryParse(
+      laporan['latitude']?.toString() ?? '',
+    );
+    final longitude = double.tryParse(
+      laporan['longitude']?.toString() ?? '',
+    );
+
+    if (latitude == null || longitude == null) return null;
+    if (latitude < -90 || latitude > 90) return null;
+    if (longitude < -180 || longitude > 180) return null;
+
+    return LatLng(latitude, longitude);
+  }
+
+  Widget petaLaporan() {
+    final laporanDenganKoordinat = laporanTerfilter.where((laporan) {
+      return koordinatLaporan(laporan) != null;
+    }).toList();
+
+    return Container(
+      height: 300,
+      margin: const EdgeInsets.only(bottom: 18),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Row(
+              children: [
+                Icon(Icons.map_outlined, color: Color(0xFF0056B3)),
+                SizedBox(width: 8),
+                Text(
+                  'Peta Lokasi Genangan',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: laporanDenganKoordinat.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text(
+                        'Belum ada laporan dengan koordinat lokasi.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                  )
+                : FlutterMap(
+                    options: const MapOptions(
+                      initialCenter: LatLng(1.0456, 104.0305),
+                      initialZoom: 11,
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.example.genang_lapor',
+                      ),
+                      MarkerLayer(
+                        markers: laporanDenganKoordinat.map((laporan) {
+                          final status =
+                              laporan['status']?.toString().toLowerCase() ??
+                              'menunggu';
+                          final warna = warnaStatus(status);
+                          final titik = koordinatLaporan(laporan)!;
+
+                          return Marker(
+                            point: titik,
+                            width: 44,
+                            height: 50,
+                            child: GestureDetector(
+                              onTap: () => bukaDetailLaporan(laporan),
+                              child: Icon(
+                                Icons.location_on,
+                                color: warna,
+                                size: 42,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const RichAttributionWidget(
+                        attributions: [
+                          TextSourceAttribution('OpenStreetMap contributors'),
+                        ],
+                      ),
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -382,6 +489,7 @@ class _DaftarLaporanAdminPageState extends State<DaftarLaporanAdminPage> {
                 ),
               ),
               const SizedBox(height: 12),
+              petaLaporan(),
               ...laporanTerfilter.map(itemLaporan),
             ],
           ],
