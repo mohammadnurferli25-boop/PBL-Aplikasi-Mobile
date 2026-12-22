@@ -416,17 +416,22 @@ class _LaporkanGenanganPageState extends State<LaporkanGenanganPage> {
       if (!mounted) return;
 
       if (response.statusCode == 201 && responseData?['success'] == true) {
+        // Simpan ScaffoldMessenger sebelum halaman ditutup.
+        final messenger = ScaffoldMessenger.of(context);
+
         // Kembali ke Beranda Masyarakat.
         Navigator.pop(context);
 
-        // Menampilkan notifikasi keberhasilan di Beranda.
-        ScaffoldMessenger.of(context).showSnackBar(
+        // Tampilan notifikasi pada halaman sebelumnya.
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               responseData?['message']?.toString() ??
                   'Laporan berhasil dikirim.',
             ),
             backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
           ),
         );
       } else {
