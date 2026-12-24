@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
+import 'verify_email_otp_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -31,9 +32,11 @@ class _RegisterPageState extends State<RegisterPage> {
     });
 
     try {
+      final email = emailController.text.trim().toLowerCase();
+
       await authService.register(
         name: namaController.text.trim(),
-        email: emailController.text.trim().toLowerCase(),
+        email: email,
         password: passwordController.text,
       );
 
@@ -41,12 +44,25 @@ class _RegisterPageState extends State<RegisterPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Registrasi berhasil. Silakan login.'),
+          content: Text(
+            'Registrasi berhasil. Kode OTP telah dikirim ke email.',
+          ),
           backgroundColor: Colors.green,
         ),
       );
 
-      Navigator.pop(context);
+      final hasilVerifikasi = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (context) => VerifyEmailOtpPage(email: email),
+        ),
+      );
+
+      if (!mounted) return;
+
+      if (hasilVerifikasi == true) {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -98,25 +114,32 @@ class _RegisterPageState extends State<RegisterPage> {
                   size: 70,
                   color: Colors.blue,
                 ),
+
                 const SizedBox(height: 15),
+
                 const Text(
                   'Buat Akun Baru',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
                 ),
+
                 const SizedBox(height: 8),
+
                 const Text(
                   'Daftar untuk mulai menggunakan GenangLapor.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey),
                 ),
+
                 const SizedBox(height: 30),
 
                 const Text(
                   'Nama Lengkap',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
+
                 const SizedBox(height: 8),
+
                 TextFormField(
                   controller: namaController,
                   textCapitalization: TextCapitalization.words,
@@ -138,7 +161,9 @@ class _RegisterPageState extends State<RegisterPage> {
                   'Email',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
+
                 const SizedBox(height: 8),
+
                 TextFormField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -156,6 +181,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     if (!regex.hasMatch(value.trim())) {
                       return 'Masukkan email yang valid.';
                     }
+
                     return null;
                   },
                 ),
@@ -166,7 +192,9 @@ class _RegisterPageState extends State<RegisterPage> {
                   'Password',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
+
                 const SizedBox(height: 8),
+
                 TextFormField(
                   controller: passwordController,
                   obscureText: isPasswordHidden,
@@ -193,9 +221,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     if (value == null || value.isEmpty) {
                       return 'Password wajib diisi.';
                     }
+
                     if (value.length < 8) {
                       return 'Password minimal 8 karakter.';
                     }
+
                     return null;
                   },
                 ),
@@ -206,7 +236,9 @@ class _RegisterPageState extends State<RegisterPage> {
                   'Konfirmasi Password',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
+
                 const SizedBox(height: 8),
+
                 TextFormField(
                   controller: confirmPasswordController,
                   obscureText: isConfirmPasswordHidden,
@@ -233,9 +265,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     if (value == null || value.isEmpty) {
                       return 'Konfirmasi password wajib diisi.';
                     }
+
                     if (value != passwordController.text) {
                       return 'Password tidak sama.';
                     }
+
                     return null;
                   },
                 ),

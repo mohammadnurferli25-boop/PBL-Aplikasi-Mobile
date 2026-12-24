@@ -4,6 +4,7 @@ import '../../services/auth_service.dart';
 import '../masyarakat/masyarakat_home_page.dart';
 import '../admin/admin_page.dart';
 import 'register_page.dart';
+import 'verify_email_otp_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -36,8 +37,10 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
+      final email = emailController.text.trim().toLowerCase();
+
       final user = await authService.login(
-        email: emailController.text.trim().toLowerCase(),
+        email: email,
         password: passwordController.text,
       );
 
@@ -90,6 +93,38 @@ class _LoginPageState extends State<LoginPage> {
           ),
         );
       }
+    } on EmailNotVerifiedException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(backgroundColor: Colors.orange, content: Text(e.message)),
+      );
+
+      // Arahkan akun yang belum diverifikasi ke halaman OTP.
+      final hasilVerifikasi = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (context) => VerifyEmailOtpPage(email: e.email),
+        ),
+      );
+
+      if (!mounted) return;
+
+      // Setelah verifikasi berhasil, pengguna kembali ke login.
+      if (hasilVerifikasi == true) {
+        emailController.text = e.email;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Colors.green,
+            content: Text('Email berhasil diverifikasi. Silakan login.'),
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -102,6 +137,12 @@ class _LoginPageState extends State<LoginPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(backgroundColor: Colors.red, content: Text(errorMessage)),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 

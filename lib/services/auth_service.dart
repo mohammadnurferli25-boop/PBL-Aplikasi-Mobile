@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Alamat API untuk menjalankan Flutter Web di laptop (Edge)
+// Alamat API untuk menjalankan Flutter Web di laptop (Edge).
 const String baseUrl = 'http://127.0.0.1:8000/api';
 
-// Alamat API untuk mengakses backend dari perangkat lain
+// Alamat API untuk mengakses backend dari perangkat lain.
 const String baseUrlLAN = 'http://192.168.1.5:8000/api';
 
 // Data pengguna yang sedang login.
@@ -17,6 +17,17 @@ String? tokenPenggunaAktif;
 
 // Penyimpanan nama pengguna untuk kompatibilitas halaman Profil.
 Map<String, String> akunNama = {};
+
+// Error khusus untuk akun yang belum memverifikasi email.
+class EmailNotVerifiedException implements Exception {
+  final String message;
+  final String email;
+
+  EmailNotVerifiedException({required this.message, required this.email});
+
+  @override
+  String toString() => message;
+}
 
 class AuthService {
   // ==========================================
@@ -73,6 +84,15 @@ class AuthService {
       }
 
       if (response.statusCode == 403) {
+        final code = data['code']?.toString();
+
+        if (code == 'email_not_verified') {
+          throw EmailNotVerifiedException(
+            message: data['message'] ?? 'Email belum diverifikasi. Silakan verifikasi email terlebih dahulu.',
+            email: data['email']?.toString() ?? email,
+          );
+        }
+
         throw Exception(
           data['message'] ?? 'Akun tidak aktif atau telah diblokir.',
         );
@@ -114,11 +134,8 @@ class AuthService {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 201) {
-        final user = Map<String, dynamic>.from(data['user']);
-
-        // Registrasi hanya membuat akun.
-        // Pengguna harus login untuk mendapatkan token.
-        return user;
+        // Backend membuat akun dan mengirim OTP ke email.
+        return Map<String, dynamic>.from(data);
       }
 
       if (response.statusCode == 422) {
@@ -136,6 +153,97 @@ class AuthService {
       }
 
       throw Exception(data['message'] ?? 'Registrasi gagal.');
+    } catch (e) {
+      if (e is Exception) rethrow;
+
+      throw Exception('Tidak dapat terhubung ke server Laravel.');
+    }
+  }
+
+  // ==========================================
+  // VERIFIKASI EMAIL DENGAN OTP
+  // ==========================================
+  Future<void> verifyEmailOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/verify-email-otp'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'email': email, 'otp': otp}),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        return;
+      }
+
+      if (response.statusCode == 422) {
+        final errors = data['errors'];
+
+        if (errors is Map && errors.isNotEmpty) {
+          final firstError = errors.values.first;
+
+          if (firstError is List && firstError.isNotEmpty) {
+            throw Exception(firstError.first.toString());
+          }
+        }
+
+        throw Exception(data['message'] ?? 'Kode OTP tidak valid.');
+      }
+
+      throw Exception(
+        data['message'] ?? 'Verifikasi email gagal. Silakan coba lagi.',
+      );
+    } catch (e) {
+      if (e is Exception) rethrow;
+
+      throw Exception('Tidak dapat terhubung ke server Laravel.');
+    }
+  }
+
+  // ==========================================
+  // KIRIM ULANG OTP
+  // ==========================================
+  Future<void> resendEmailOtp({required String email}) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/resend-email-otp'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'email': email}),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200) {
+        return;
+      }
+
+      if (response.statusCode == 422) {
+        final errors = data['errors'];
+
+        if (errors is Map && errors.isNotEmpty) {
+          final firstError = errors.values.first;
+
+          if (firstError is List && firstError.isNotEmpty) {
+            throw Exception(firstError.first.toString());
+          }
+        }
+      }
+
+      throw Exception(data['message'] ?? 'Gagal mengirim ulang kode OTP.');
     } catch (e) {
       if (e is Exception) rethrow;
 
