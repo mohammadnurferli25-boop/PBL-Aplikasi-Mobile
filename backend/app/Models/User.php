@@ -35,8 +35,10 @@ class User extends Authenticatable
         ];
     }
 
-    public function laporans(): HasMany
+    public function laporans(): HasMany 
     {
         return $this->hasMany(Laporan::class);
     }
 }
+
+
