@@ -15,6 +15,7 @@ class MasyarakatHomePage extends StatelessWidget {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         elevation: 0,
+        automaticallyImplyLeading: false,
 
         title: const Text(
           'GenangLapor',

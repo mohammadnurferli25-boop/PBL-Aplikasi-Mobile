@@ -225,6 +225,7 @@ class _AdminPageState extends State<AdminPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F5FA),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text(
           'Dashboard Admin',
           style: TextStyle(fontWeight: FontWeight.bold),

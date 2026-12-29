@@ -176,6 +176,8 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
     final status = laporan['status']?.toString() ?? '-';
     final warna = warnaStatus(status);
 
+    final alasanPenolakan = laporan['alasan_penolakan']?.toString().trim();
+
     final namaPelapor = laporan['user']?['name']?.toString() ?? 'Masyarakat';
 
     return Card(
@@ -287,6 +289,57 @@ class _DaftarLaporanPageState extends State<DaftarLaporanPage> {
                     style: TextStyle(color: warna, fontWeight: FontWeight.bold),
                   ),
                 ),
+
+                if (status.toLowerCase() == 'ditolak') ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.red.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              color: Colors.red,
+                              size: 20,
+                            ),
+                            SizedBox(width: 7),
+                            Text(
+                              'Alasan Penolakan',
+                              style: TextStyle(
+                                color: Colors.red,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          alasanPenolakan == null ||
+                                  alasanPenolakan.isEmpty ||
+                                  alasanPenolakan == 'null'
+                              ? 'Alasan penolakan belum tersedia.'
+                              : alasanPenolakan,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.5,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

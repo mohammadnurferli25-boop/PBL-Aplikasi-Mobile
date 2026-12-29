@@ -43,7 +43,7 @@ class LaporanController extends Controller
         ]);
     }
 
-        // Menampilkan laporan publik yang sudah diproses admin
+    // Menampilkan laporan publik yang sudah diproses admin
     public function laporanPublik()
     {
         $laporans = Laporan::select([
@@ -57,6 +57,7 @@ class LaporanController extends Controller
                 'deskripsi',
                 'foto',
                 'status',
+                'alasan_penolakan', // Ditambahkan
                 'created_at',
                 'updated_at',
             ])
@@ -75,7 +76,6 @@ class LaporanController extends Controller
             'data' => $laporans,
         ]);
     }
-
 
     // Membuat laporan baru
     public function store(Request $request)
